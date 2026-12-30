@@ -1,0 +1,65 @@
+name: Build PS3 Survival
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      PS3DEV: /opt/ps3dev
+      PSL1GHT: /opt/ps3dev
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pinned PS3DEV toolchain
+        run: |
+          set -euo pipefail
+          mkdir -p "$(dirname "$PS3DEV")"
+          curl --fail --location --retry 3 \
+            "https://github.com/ps3dev/ps3dev/releases/download/nightly-2026-12-28/ps3dev-linux-X64.tar.gz" \
+            -o /tmp/ps3dev.tar.gz
+          echo "d0160b732a991568ea13f94b53b72c12f84fa0d8d29c58e26de9ecec2150c4d5  /tmp/ps3dev.tar.gz" | sha256sum --check
+          tar -xzf /tmp/ps3dev.tar.gz -C "$(dirname "$PS3DEV")"
+
+      - name: Build and install Tiny3D for PSL1GHT
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/wargio/tiny3D.git /tmp/tiny3D
+          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
+          make -C /tmp/tiny3D/lib install
+
+      - name: Verify toolchain
+        run: |
+          set -euo pipefail
+          test -x "$PS3DEV/ppu/bin/ppu-gcc"
+          test -f "$PSL1GHT/ppu_rules"
+          test -x "$PS3DEV/bin/pkg"
+          "$PS3DEV/ppu/bin/ppu-gcc" --version
+
+      - name: Build ELF, SELF and PKG
+        run: |
+          set -euo pipefail
+          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
+          make -C ps3 clean
+          make -C ps3 pkg
+          test -s ps3/ps3_survival.elf
+          test -s ps3/ps3_survival.self
+          test -s ps3/ps3_survival.pkg
+          file ps3/ps3_survival.elf ps3/ps3_survival.self ps3/ps3_survival.pkg
+          test "$(stat -c%s ps3/ps3_survival.pkg)" -ge 100000
+
+      - name: Upload PS3 package
+        uses: actions/upload-artifact@v4
+        with:
+          name: PS3-Survival-PKG
+          path: ps3/ps3_survival.pkg
+          if-no-files-found: error
+          retention-days: 14
