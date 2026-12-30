@@ -44,17 +44,26 @@ jobs:
           test -x "$PS3DEV/bin/pkg"
           "$PS3DEV/ppu/bin/ppu-gcc" --version
 
+      - name: Generate original game assets
+        run: |
+          set -euo pipefail
+          python3 tools/generate_assets.py
+          test "$(find ps3/package/USRDIR/assets/textures -name '*.tga' | wc -l)" -eq 36
+          du -sh ps3/package/USRDIR/assets
+
       - name: Build ELF, SELF and PKG
         run: |
           set -euo pipefail
           export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
           make -C ps3 clean
-          make -C ps3 pkg
+          make -C ps3 pkg PKGFILES=package
           test -s ps3/ps3_survival.elf
           test -s ps3/ps3_survival.self
           test -s ps3/ps3_survival.pkg
           file ps3/ps3_survival.elf ps3/ps3_survival.self ps3/ps3_survival.pkg
-          test "$(stat -c%s ps3/ps3_survival.pkg)" -ge 100000
+          PKG_SIZE="$(stat -c%s ps3/ps3_survival.pkg)"
+          echo "PKG size: ${PKG_SIZE} bytes"
+          test "$PKG_SIZE" -ge 100000000
 
       - name: Upload PS3 package
         uses: actions/upload-artifact@v4
