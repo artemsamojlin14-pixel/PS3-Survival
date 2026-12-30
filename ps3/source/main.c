@@ -15,6 +15,90 @@ static float yaw = 0.0f;
 static float pitch = 0.0f;
 static float walk_phase = 0.0f;
 
+#define RESOURCE_COUNT 12
+typedef struct { float x, z; int kind, taken; } Resource;
+static Resource resources[RESOURCE_COUNT * 2];
+static int sticks = 0, stones = 0, campfire_built = 0;
+static int cross_was_down = 0, triangle_was_down = 0;
+
+static void init_resources(void)
+{
+    int i;
+    for (i=0;i<RESOURCE_COUNT*2;i++) {
+        unsigned int h=hash_xy(i*23+211,i*47-91);
+        resources[i].x=(float)((int)(h%89u)-44);
+        resources[i].z=(float)((int)((h>>8)%89u)-44);
+        resources[i].kind=(i<RESOURCE_COUNT)?0:1;
+        resources[i].taken=0;
+    }
+}
+
+static void draw_resources(void)
+{
+    int i;
+    tiny3d_SetPolygon(TINY3D_QUADS);
+    for (i=0;i<RESOURCE_COUNT*2;i++) {
+        Resource *r=&resources[i];
+        float y=terrain_height(r->x,r->z)+0.08f;
+        float dx=r->x-player_x, dz=r->z-player_z;
+        if (r->taken || dx*dx+dz*dz<2.2f) continue;
+        if (r->kind==0) {
+            vertex(r->x-0.42f,y,r->z-0.10f,0xff65462d);
+            vertex(r->x+0.42f,y,r->z-0.10f,0xff65462d);
+            vertex(r->x+0.42f,y+0.13f,r->z+0.10f,0xff91643c);
+            vertex(r->x-0.42f,y+0.13f,r->z+0.10f,0xff91643c);
+        } else {
+            vertex(r->x-0.20f,y,r->z-0.20f,0xff65675f);
+            vertex(r->x+0.20f,y,r->z-0.20f,0xff65675f);
+            vertex(r->x+0.20f,y+0.28f,r->z+0.20f,0xff929087);
+            vertex(r->x-0.20f,y+0.28f,r->z+0.20f,0xff929087);
+        }
+    }
+    tiny3d_End();
+}
+
+static void draw_campfire(void)
+{
+    float x=player_x+4.0f, z=player_z+2.0f;
+    float y=terrain_height(x,z)+0.05f;
+    if (!campfire_built) return;
+    tiny3d_SetPolygon(TINY3D_QUADS);
+    vertex(x-0.65f,y,z-0.12f,0xff493326); vertex(x+0.65f,y,z-0.12f,0xff493326);
+    vertex(x+0.65f,y+0.16f,z+0.12f,0xff69472c); vertex(x-0.65f,y+0.16f,z+0.12f,0xff69472c);
+    vertex(x-0.12f,y,z-0.65f,0xff493326); vertex(x+0.12f,y,z-0.65f,0xff493326);
+    vertex(x+0.12f,y+0.16f,z+0.65f,0xff69472c); vertex(x-0.12f,y+0.16f,z+0.65f,0xff69472c);
+    tiny3d_End();
+    tiny3d_SetPolygon(TINY3D_TRIANGLES);
+    vertex(x-0.38f,y+0.15f,z,0xffff6a16); vertex(x+0.38f,y+0.15f,z,0xffff6a16); vertex(x,y+1.25f,z,0xffffd04a);
+    vertex(x,y+0.15f,z-0.30f,0xffd52d0d); vertex(x,y+0.15f,z+0.30f,0xffd52d0d); vertex(x,y+0.95f,z,0xffffa52b);
+    tiny3d_End();
+}
+
+static void interact(const padData *pad)
+{
+    int i, best=-1;
+    float best_d=2.8f*2.8f;
+    int cross_down=(pad->BTN_CROSS!=0);
+    int triangle_down=(pad->BTN_TRIANGLE!=0);
+    if (cross_down && !cross_was_down) {
+        for (i=0;i<RESOURCE_COUNT*2;i++) {
+            float dx=resources[i].x-player_x, dz=resources[i].z-player_z;
+            float d=dx*dx+dz*dz;
+            if (!resources[i].taken && d<best_d) { best=i; best_d=d; }
+        }
+        if (best>=0) {
+            resources[best].taken=1;
+            if (resources[best].kind==0) sticks++; else stones++;
+        }
+    }
+    if (triangle_down && !triangle_was_down && !campfire_built && sticks>=3 && stones>=2) {
+        sticks-=3; stones-=2; campfire_built=1;
+    }
+    cross_was_down=cross_down;
+    triangle_was_down=triangle_down;
+}
+
+
 static float clampf(float v, float lo, float hi)
 {
     if (v < lo) return lo;
@@ -225,6 +309,7 @@ int main(int argc, const char *argv[])
 
     (void)argc; (void)argv;
     ioPadInit(7);
+    init_resources();
     if (tiny3d_Init(TINY3D_Z16 | 4*1024*1024) != TINY3D_OK) return 1;
 
     tiny3d_SetLightsOff();
@@ -244,9 +329,10 @@ int main(int argc, const char *argv[])
         }
         if (pad.BTN_START) break;
         update_player(&pad);
+        interact(&pad);
 
         eye.x=player_x;
-        eye.y=terrain_height(player_x,player_z)+1.68f+((fabsf(pad.ANA_L_H-128)>20 || fabsf(pad.ANA_L_V-128)>20)?sinf(walk_phase)*0.025f:0.0f);
+        eye.y=terrain_height(player_x,player_z)+1.68f+((abs((int)pad.ANA_L_H-128)>20 || abs((int)pad.ANA_L_V-128)>20)?sinf(walk_phase)*0.025f:0.0f);
         eye.z=player_z;
         target.x=player_x+sinf(yaw)*cosf(pitch);
         target.y=eye.y+sinf(pitch);
@@ -265,6 +351,8 @@ int main(int argc, const char *argv[])
         draw_tree_trunks();
         draw_tree_canopies();
         draw_underbrush();
+        draw_resources();
+        draw_campfire();
 
         tiny3d_Flip();
     }
