@@ -192,7 +192,7 @@ static void update_player(const padData *pad)
     float ly=((float)pad->ANA_L_V-128.0f)/127.0f;
     float rx=((float)pad->ANA_R_H-128.0f)/127.0f;
     float ry=((float)pad->ANA_R_V-128.0f)/127.0f;
-    float forward, strafe, magnitude, speed=0.115f;
+    float forward, strafe, magnitude, speed=0.045f;
     const float dead=0.16f;
 
     if (fabsf(lx)<dead) lx=0.0f;
@@ -233,6 +233,9 @@ int main(int argc, const char *argv[])
     for (;;) {
         ioPadGetInfo(&padinfo);
         memset(&pad,0,sizeof(pad));
+        /* Center analog sticks when no controller is connected. */
+        pad.ANA_L_H=128; pad.ANA_L_V=128;
+        pad.ANA_R_H=128; pad.ANA_R_V=128;
         for (i=0;i<MAX_PADS;i++) {
             if (padinfo.status[i]) {
                 ioPadGetData(i,&pad);
