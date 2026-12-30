@@ -3,7 +3,7 @@
 import math, os, random, struct, wave
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1] / "package" / "USRDIR" / "assets"
+ROOT = Path(__file__).resolve().parents[1] / "ps3" / "package" / "USRDIR" / "assets"
 TEX = ROOT / "textures"
 AUDIO = ROOT / "audio"
 TEX.mkdir(parents=True, exist_ok=True)
