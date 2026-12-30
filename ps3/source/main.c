@@ -60,23 +60,23 @@ static unsigned int hash_xy(int x, int z)
 static void draw_ground(void)
 {
     int x, z;
+    tiny3d_SetPolygon(TINY3D_QUADS);
     for (x=-12; x<12; ++x) {
         for (z=-12; z<12; ++z) {
             u32 c = ((x+z)&1) ? 0xff293c25 : 0xff30452a;
             float x0=(float)x*4.0f, z0=(float)z*4.0f;
-            tiny3d_SetPolygon(TINY3D_QUADS);
             vertex(x0,0,z0,c); vertex(x0+4,0,z0,c);
             vertex(x0+4,0,z0+4,c); vertex(x0,0,z0+4,c);
-            tiny3d_End();
         }
     }
+    tiny3d_End();
 }
 
 static void draw_forest(void)
 {
     int gx, gz;
-    for (gx=-9; gx<=9; ++gx) {
-        for (gz=-9; gz<=9; ++gz) {
+    for (gx=-6; gx<=6; ++gx) {
+        for (gz=-6; gz<=6; ++gz) {
             unsigned int h=hash_xy(gx,gz);
             float x=(float)gx*4.6f + (float)(h&255u)/255.0f*1.7f;
             float z=(float)gz*4.6f + (float)((h>>8)&255u)/255.0f*1.7f;
