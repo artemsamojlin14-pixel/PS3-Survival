@@ -9,6 +9,10 @@
 #define TERRAIN_STEP 3.5f
 #define TERRAIN_CELLS 32
 
+static unsigned int hash_xy(int x, int z);
+static float terrain_height(float x, float z);
+static void vertex(float x, float y, float z, u32 color);
+
 static float player_x = 0.0f;
 static float player_z = 8.0f;
 static float yaw = 0.0f;
